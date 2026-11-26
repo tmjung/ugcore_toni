@@ -148,8 +148,48 @@ static void Algebra(Registry& reg, string grp)
 			.add_constructor()
 			.template add_constructor<void (*)(number)>("DampingFactor")
 			//.add_method("set_block", &T::set_block, "", "block", "if true, use block smoothing (default), else diagonal smoothing")
+			.add_method("enable_loop_timing", &T::enable_loop_timing, "enable",
+			            "enable", "measure time spent in the Jacobi correction loop")
+			.add_method("reset_loop_time", &T::reset_loop_time, "")
+			.add_method("get_loop_time", &T::get_loop_time, "")
 			.set_construct_as_smart_pointer(true);
 		reg.add_class_to_group(name, "Jacobi", tag);
+	}
+
+//	Parallel Jacobi
+	{
+		typedef Jacobi_Parallel<TAlgebra> T;
+		typedef IPreconditioner<TAlgebra> TBase;
+		string name = string("Jacobi_Parallel").append(suffix);
+		reg.add_class_<T,TBase>(name, grp, "OpenMP parallel Jacobi Preconditioner")
+			.add_constructor()
+			.template add_constructor<void (*)(number)>("DampingFactor")
+			.add_method("set_num_threads", &T::set_num_threads, "numThreads",
+			            "numThreads", "OpenMP thread count; 0 uses the runtime maximum")
+			.add_method("enable_loop_timing", &T::enable_loop_timing, "enable",
+			            "enable", "measure time spent in the Jacobi correction loop")
+			.add_method("reset_loop_time", &T::reset_loop_time, "")
+			.add_method("get_loop_time", &T::get_loop_time, "")
+			.set_construct_as_smart_pointer(true);
+		reg.add_class_to_group(name, "Jacobi_Parallel", tag);
+	}
+
+//	New parallel Jacobi implementation
+	{
+		typedef Jacobi_Parallel_Neu<TAlgebra> T;
+		typedef IPreconditioner<TAlgebra> TBase;
+		string name = string("Jacobi_Parallel_Neu").append(suffix);
+		reg.add_class_<T,TBase>(name, grp, "OpenMP and MPI parallel Jacobi Preconditioner")
+			.add_constructor()
+			.template add_constructor<void (*)(number)>("DampingFactor")
+			.add_method("set_num_threads", &T::set_num_threads, "numThreads",
+			            "numThreads", "OpenMP thread count; 0 uses the runtime maximum")
+			.add_method("enable_loop_timing", &T::enable_loop_timing, "enable",
+			            "enable", "measure time spent in the Jacobi correction loop")
+			.add_method("reset_loop_time", &T::reset_loop_time, "")
+			.add_method("get_loop_time", &T::get_loop_time, "")
+			.set_construct_as_smart_pointer(true);
+		reg.add_class_to_group(name, "Jacobi_Parallel_Neu", tag);
 	}
 
 //	GaussSeidelBase
@@ -178,7 +218,7 @@ static void Algebra(Registry& reg, string grp)
 		reg.add_class_to_group(name, "GaussSeidel", tag);
 	}
 
-//	GaussSeidelToni
+//	GaussSeidel Toni
 	{
 		// TODO(MCGS): Nach der Implementierung nur die tatsaechlich vorhandenen
 		// Methoden fuer Faerbung, Sweep-Richtung und Farbdiagnose registrieren.

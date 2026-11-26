@@ -36,6 +36,7 @@
 #include "lib_algebra/operator/interface/preconditioner.h"
 #include "lib_algebra/small_algebra/additional_math.h"
 #include "lib_algebra/cpu_algebra/vector.h"
+#include "common/stopwatch.h"
 
 #ifdef UG_PARALLEL
 	#include "lib_algebra/parallelization/parallelization.h"
@@ -114,16 +115,26 @@ class Jacobi : public IPreconditioner<TAlgebra>
 
 	public:
 	///	default constructor
-		Jacobi() {this->set_damp(1.0); m_bBlock = true;};
+		Jacobi() : m_measureLoopTime(false), m_loopTime(0.0)
+		{
+			this->set_damp(1.0);
+			m_bBlock = true;
+		}
 
-	///	constructor setting the damping parameter
-		Jacobi(number damp) {this->set_damp(damp); m_bBlock = true;};
+		///	constructor setting the damping parameter
+		Jacobi(number damp) : m_measureLoopTime(false), m_loopTime(0.0)
+		{
+			this->set_damp(damp);
+			m_bBlock = true;
+		}
 
 	/// clone constructor
 		Jacobi( const Jacobi<TAlgebra> &parent )
 			: base_type(parent)
 		{
 			set_block(parent.m_bBlock);
+			m_measureLoopTime = parent.m_measureLoopTime;
+			m_loopTime = 0.0;
 		}
 
 	///	Clone
@@ -145,6 +156,21 @@ class Jacobi : public IPreconditioner<TAlgebra>
 		void set_block(bool b)
 		{
 			m_bBlock = b;
+		}
+
+		void enable_loop_timing(bool enable)
+		{
+			m_measureLoopTime = enable;
+		}
+
+		void reset_loop_time()
+		{
+			m_loopTime = 0.0;
+		}
+
+		double get_loop_time() const
+		{
+			return m_loopTime;
 		}
 
 	protected:
@@ -225,11 +251,14 @@ class Jacobi : public IPreconditioner<TAlgebra>
 
 		// 	multiply defect with diagonal, c = damp * D^{-1} * d
 		//	note, that the damping is already included in the inverse diagonal
+			const double loopStart = m_measureLoopTime ? get_clock_s() : 0.0;
 			for(size_t i = 0; i < m_diagInv.size(); ++i)
 			{
 			// 	c[i] = m_diagInv[i] * d[i];
 				MatMult(c[i], 1.0, m_diagInv[i], d[i]);
 			}
+			if(m_measureLoopTime)
+				m_loopTime += get_clock_s() - loopStart;
 
 #ifdef UG_PARALLEL
 
@@ -306,6 +335,8 @@ class Jacobi : public IPreconditioner<TAlgebra>
 	///	storage of the inverse diagonal in parallel
 		std::vector<inverse_type> m_diagInv;
 		bool m_bBlock;
+		bool m_measureLoopTime;
+		double m_loopTime;
 
 
 };

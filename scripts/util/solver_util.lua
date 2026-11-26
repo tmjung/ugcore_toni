@@ -102,12 +102,12 @@ here someApproxSpace points to a previously created approximation space
 		type = "bicgstab",			-- linear solver type ["bicgstab", "cg", "linear"]
 		precond = 
 		{	
-			type 		= "gmg",	-- preconditioner ["gmg", "ilu", "ilut", "jac", "gs", "gs_toni", "sgs"]
-			smoother 	= "gs",	-- gmg-smoother ["ilu", "ilut", "jac", "gs", "gs_toni", "sgs"]
+			type 		= "gmg",	-- preconditioner ["gmg", "ilu", "ilut", "jac", "jac_parallel", "jac_parallel_neu", "gs", "gs_toni", "sgs"]
+			smoother 	= "gs",		-- gmg-smoother ["ilu", "ilut", "jac", "jac_parallel", "jac_parallel_neu", "gs", "gs_toni", "sgs"]
 			cycle		= "V",		-- gmg-cycle ["V", "F", "W"]
 			preSmooth	= 3,		-- number presmoothing steps
 			postSmooth 	= 3,		-- number postsmoothing steps
-			rap		= false,	-- comutes RAP-product instead of assembling if true
+			rap		= false,		-- comutes RAP-product instead of assembling if true
 			baseLevel	= 0,		-- gmg - baselevel
 			baseSolver	= {			-- better options are most likely "lu" or "superlu"
 				type	  = "bicgstab",
@@ -296,6 +296,23 @@ parameters.
 }
 \endcode
 
+<h3>OpenMP parallel Jacobi</h3>
+\code
+{
+	type 		= "jac_parallel",
+	damping 	= 0.66,
+	numThreads	= 0 -- use the maximum number reported by the OpenMP runtime
+}
+\endcode
+
+<h3>OpenMP & MPI parallel Jacobi </h3>
+\code
+{
+	type 		= "jac_parallel_neu",
+	damping 	= 0.66,
+	numThreads	= 0 -- use the maximum number reported by the OpenMP runtime
+}
+\endcode
 
 <br>
 <h3>Gauss Seidel</h3>
@@ -521,6 +538,16 @@ util.solver.defaults =
 
 		jac = {
 			damping = 0.66
+		},
+
+		jac_parallel = {
+			damping = 0.66,
+			numThreads = 0
+		},
+
+		jac_parallel_neu = {
+			damping = 0.66,
+			numThreads = 0
 		},
 
 		schur = {
@@ -837,6 +864,12 @@ function util.solver.CreatePreconditioner(precondDesc, solverutil)
 			precond:set_ordering_algorithm(util.solver.CreateOrdering(desc.ordering or defaults.ordering, solverutil))
 		end
 	elseif name == "jac"  then precond = Jacobi (desc.damping or defaults.damping);
+	elseif name == "jac_parallel" then
+		precond = Jacobi_Parallel(desc.damping or defaults.damping)
+		precond:set_num_threads(desc.numThreads or defaults.numThreads)
+	elseif name == "jac_parallel_neu" then
+		precond = Jacobi_Parallel_Neu(desc.damping or defaults.damping)
+		precond:set_num_threads(desc.numThreads or defaults.numThreads)
 	elseif name == "bgs"  then precond = BlockGaussSeidel ();
 	elseif name == "gs"   then
 		precond = GaussSeidel ()

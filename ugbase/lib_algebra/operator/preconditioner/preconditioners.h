@@ -34,6 +34,8 @@
 #define __UG__PRECONDITIONERS_H__
 
 #include "lib_algebra/operator/preconditioner/jacobi.h"
+#include "lib_algebra/operator/preconditioner/Jacobi_Parallel.h"
+#include "lib_algebra/operator/preconditioner/jacobi_parallel_neu.h"
 #include "lib_algebra/operator/preconditioner/gauss_seidel.h"
 #include "lib_algebra/operator/preconditioner/gauss_seidel_toni.h"
 #include "lib_algebra/operator/preconditioner/ilu.h"
