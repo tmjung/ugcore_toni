@@ -33,23 +33,20 @@
 #define __H__UG__LIB_DISC__OPERATOR__LINEAR_OPERATOR__GAUSS_SEIDEL_TONI__
 
 #include "lib_algebra/operator/preconditioner/gauss_seidel.h"
+#include <vector>
 
 namespace ug{
 
 /*
- * Planung Multi-Color Gauss-Seidel (MCGS), noch nicht implementiert:
- * Die Matrixzeilen/Blockzeilen werden nach ihrem Kopplungsgraphen gefaerbt.
+ * Multi-Color Gauss-Seidel (MCGS):
+ * Die Matrixzeilen/Blockzeilen werden nach ihrem Kopplungsgraphen gefärbt.
  * Gekoppelte Indizes muessen verschiedene Farben haben. Farben werden
  * nacheinander bearbeitet; innerhalb einer Farbe sind Updates unabhaengig.
  * step() berechnet dabei c = B*d (Korrektur zum Defekt), nicht die Loesung u.
- * Details und Pruefplan: apps/Examples/multicolor_gauss_seidel_plan.md.
  *
- * TODO(MCGS-1): Dynamische Farbgruppen und Farbe je algebraischem Index
- * speichern. Graph aus der symmetrisierten OFF-DIAGONALEN Matrixstruktur
- * bilden: Verbindung i--j, wenn A(i,j) ODER A(j,i) strukturell vorhanden ist.
- * Konservativ auch gespeicherte Null-Eintraege beruecksichtigen; keine
- * numerische Schwellwert-Faerbung. Deterministisches Greedy reicht zum Start.
- * Nicht zwei Farben voraussetzen: Die Beispielgitter sind unstrukturiert.
+ * preprocess() berechnet dazu dynamische Farbgruppen mit deterministischem
+ * Greedy auf dem symmetrisierten Graphen der OFF-DIAGONALEN Matrixstruktur.
+ * Gespeicherte Nulleintraege werden konservativ als Kopplungen behandelt.
  *
  * TODO(MCGS-5): OpenMP erst nach serieller Validierung hinzufuegen, mit einer
  * Barriere zwischen den Farben und privaten lokalen Rechenvariablen.
@@ -82,15 +79,56 @@ public:
 		: base_type(parent)
 	{}
 
-	// TODO(MCGS-2): preprocess(pOp) ueberschreiben und zuerst die Basisklasse
-	// aufrufen (Quadratmatrix/Diagonale und MPI-Aufbereitung). Danach genau die
-	// Matrix faerben, die base_type::step() nutzt: seriell *pOp, bei mehreren
-	// Prozessen die aufbereitete m_A, ggf. mit Overlap und zusaetzlichen Zeilen.
-	// Pro init() Farbgruppen neu aufbauen und pruefen; spaeter Cache-Gueltigkeit
-	// fuer Struktur, Umnummerierung, Layout und Verfeinerung explizit verwalten.
-	// Optional Diagonalinversen vorbereiten (siehe jacobi.h); Wertaenderungen
-	// erfordern deren Aktualisierung, auch bei unveraenderter Matrixstruktur.
-	// Noch keine zusaetzlichen Methoden oder Member: hier nur der Arbeitsplan.
+	virtual bool preprocess(SmartPtr<MatrixOperator<matrix_type, vector_type> > pointer)
+	{
+		m_rowsByColor.clear();
+		if(!base_type::preprocess(pointer))
+			return false;
+
+		const matrix_type *pA;
+		pA = &(*pointer);
+
+		const size_t numRows = pA->num_rows();
+		std::vector<std::vector<size_t> > neighbors(numRows);
+
+		// Treat each stored off-diagonal entry as an undirected graph edge.
+		for(size_t row = 0; row < numRows; ++row)
+		{
+			typename matrix_type::const_row_iterator itEnd = pA->end_row(row);
+			for(typename matrix_type::const_row_iterator it = pA->begin_row(row);
+			    it != itEnd; ++it)
+			{
+				const size_t col = it.index();
+				if(col == row)
+					continue;
+				neighbors[row].push_back(col);
+				neighbors[col].push_back(row);
+			}
+		}
+
+		std::vector<size_t> colorOfRow(numRows, numRows);
+		std::vector<size_t> lastUsedBy(numRows, numRows);
+		for(size_t row = 0; row < numRows; ++row)
+		{
+			for(size_t n = 0; n < neighbors[row].size(); ++n)
+			{
+				const size_t neighbor = neighbors[row][n];
+				if(colorOfRow[neighbor] != numRows)
+					lastUsedBy[colorOfRow[neighbor]] = row;
+			}
+
+			size_t color = 0;
+			while(color < numRows && lastUsedBy[color] == row)
+				++color;
+
+			if(color == m_rowsByColor.size())
+				m_rowsByColor.push_back(std::vector<size_t>());
+			m_rowsByColor[color].push_back(row);
+			colorOfRow[row] = color;
+		}
+
+		return true;
+	}
 
 	// TODO(MCGS-3): Neue Einstellungen im Kopierkonstruktor uebernehmen, aber
 	// matrixabhaengige Farb-/Diagonal-Caches zunaechst ungueltig lassen. GMG
@@ -99,6 +137,7 @@ public:
 	{
 		return make_sp(new GaussSeidelToni<algebra_type>(*this));
 	}
+
 
 	virtual void step(const matrix_type &A, vector_type &c, const vector_type &d, const number relax)
 	{
@@ -118,6 +157,9 @@ public:
 		// Bis zur Implementierung bleibt dies der Standard-Gauss-Seidel-Schritt.
 		gs_step_LL(A, c, d, relax);
 	}
+
+protected:
+	std::vector<std::vector<size_t> > m_rowsByColor;
 };
 
 } // end namespace ug
