@@ -9,6 +9,7 @@
 #include "lib_algebra/small_algebra/additional_math.h"
 #include "lib_algebra/cpu_algebra/vector.h"
 #include "common/stopwatch.h"
+#include <chrono>
 
 #ifdef UG_OPENMP
 #include <omp.h>
@@ -292,20 +293,26 @@ protected:
 		                    "algebra Jacobi Parallel Neu");
 
 		const size_t numRows = m_diagInv.size();
-		const double loopStart = m_measureLoopTime ? get_clock_s() : 0.0;
 
-
-// parallelize over rows
-
-#ifdef UG_OPENMP
-		const int numThreads = m_numThreads;
-#pragma omp parallel for num_threads(numThreads)
-#endif
-		for(size_t i = 0; i < numRows; ++i)
-			MatMult(c[i], 1.0, m_diagInv[i], d[i]);
+		typedef std::chrono::steady_clock clock_type;
+		clock_type::time_point loopStart;
 
 		if(m_measureLoopTime)
-			m_loopTime += get_clock_s() - loopStart;
+			loopStart = clock_type::now();
+
+		#ifdef UG_OPENMP
+			const int numThreads = m_numThreads;
+		#pragma omp parallel for num_threads(numThreads) schedule(static) if(numThreads > 1)
+		#endif
+
+		for(size_t i = 0; i < numRows; ++i) {
+			c[i] = m_diagInv[i] * d[i];
+		}
+
+		if(m_measureLoopTime) {
+			m_loopTime += std::chrono::duration<double>(
+				clock_type::now() - loopStart).count();
+		}
 
 #ifdef UG_PARALLEL
 		c.set_storage_type(PST_ADDITIVE);
