@@ -44,6 +44,10 @@
 #include <vector>
 #include <algorithm>
 
+#ifdef UG_OPENMP
+#include <omp.h>
+#endif
+
 
 
 namespace ug{
@@ -297,8 +301,15 @@ void SparseMatrix<T>::axpy(vector_t &dest,
 {
 	PROFILE_SPMATRIX(SparseMatrix_axpy);
 	check_fragmentation();
+#ifdef UG_OPENMP
+	const int maxThreads = omp_get_max_threads();
+	UG_LOG("sparsematrix_impl.h::axpy: Using " << maxThreads << " OpenMP threads.\n");
+#endif
 	if(alpha1 == 0.0)
 	{
+		#ifdef UG_OPENMP
+		#pragma omp parallel for num_threads(maxThreads) schedule(static) if(&dest != &w1)
+		#endif
 		for(size_t i=0; i < num_rows(); i++)
 		{
 			size_t rowIt=rowStart[i];
@@ -317,19 +328,28 @@ void SparseMatrix<T>::axpy(vector_t &dest,
 	else if(&dest == &v1)
 	{
 		if(alpha1 != 1.0) {
+			#ifdef UG_OPENMP
+			#pragma omp parallel for num_threads(maxThreads) schedule(static) if(&dest != &w1)
+			#endif
 			for(size_t i=0; i < num_rows(); i++)
 			{
 				dest[i] *= alpha1;
 				mat_mult_add_row(i, dest[i], beta1, w1);
 			}
 		}
-		else
+		else {
+			#ifdef UG_OPENMP
+			#pragma omp parallel for num_threads(maxThreads) schedule(static) if(&dest != &w1)
+			#endif
 			for(size_t i=0; i < num_rows(); i++)
 				mat_mult_add_row(i, dest[i], beta1, w1);
-
+		}
 	}
 	else
 	{
+		#ifdef UG_OPENMP
+		#pragma omp parallel for num_threads(maxThreads) schedule(static) if(&dest != &w1)
+		#endif
 		for(size_t i=0; i < num_rows(); i++)
 		{
 			VecScaleAssign(dest[i], alpha1, v1[i]);
@@ -783,4 +803,3 @@ int SparseMatrix<T>::get_nnz_max_cols(size_t maxCols)
 } // namespace ug
 
 #endif
-
