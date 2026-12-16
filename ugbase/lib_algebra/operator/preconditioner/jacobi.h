@@ -36,6 +36,7 @@
 #include "lib_algebra/operator/interface/preconditioner.h"
 #include "lib_algebra/small_algebra/additional_math.h"
 #include "lib_algebra/cpu_algebra/vector.h"
+#include "lib_algebra/cpu_algebra/openmp_thread_config.h"
 #include "common/stopwatch.h"
 
 #ifdef UG_PARALLEL
@@ -156,6 +157,17 @@ class Jacobi : public IPreconditioner<TAlgebra>
 		void set_block(bool b)
 		{
 			m_bBlock = b;
+		}
+
+		void set_num_threads(int numThreads)
+		{
+			UG_COND_THROW(numThreads < 0,
+				"Jacobi: Thread count must be zero (runtime default) or positive.");
+#ifndef UG_OPENMP
+			UG_COND_THROW(numThreads > 1,
+				"Jacobi: A thread count greater than one requires an OpenMP-enabled UG4 build.");
+#endif
+			SetOpenMPThreadCount(numThreads);
 		}
 
 		void enable_loop_timing(bool enable)
