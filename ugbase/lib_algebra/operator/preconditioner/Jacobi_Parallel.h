@@ -71,11 +71,13 @@ public:
 		UG_COND_THROW(numThreads < 0,
 			"Jacobi_Parallel: Thread count must be zero (runtime default) or positive.");
 		m_numThreads = numThreads == 0 ? maxThreads : numThreads;
+		SetOpenMPThreadCount(numThreads);
 		UG_LOG("Jacobi_Parallel: Using " << m_numThreads << " OpenMP thread(s).\n");
 #else
 		UG_COND_THROW(numThreads < 0 || numThreads > 1,
 			"Jacobi_Parallel: A thread count greater than one requires an OpenMP-enabled UG4 build.");
 		m_numThreads = numThreads == 0 ? 1 : numThreads;
+		SetOpenMPThreadCount(numThreads);
 		UG_LOG("Jacobi_Parallel: OpenMP is disabled; using one thread.\n");
 #endif
 	}

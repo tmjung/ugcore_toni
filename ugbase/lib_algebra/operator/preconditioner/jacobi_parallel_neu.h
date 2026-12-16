@@ -8,6 +8,7 @@
 #include "lib_algebra/operator/interface/preconditioner.h"
 #include "lib_algebra/small_algebra/additional_math.h"
 #include "lib_algebra/cpu_algebra/vector.h"
+#include "lib_algebra/cpu_algebra/openmp_thread_config.h"
 #include "common/stopwatch.h"
 #include <chrono>
 
@@ -97,12 +98,14 @@ public:
 		UG_COND_THROW(numThreads < 0,
 			"Jacobi_Parallel_Neu: Thread count must be zero (runtime default) or positive.");
 		m_numThreads = numThreads == 0 ? maxThreads : numThreads;
+		SetOpenMPThreadCount(numThreads);
 		UG_LOG("Jacobi_Parallel_Neu: Using " << m_numThreads << " OpenMP threads.\n");
 #else
 
 		UG_COND_THROW(numThreads < 0 || numThreads > 1,
 			"Jacobi_Parallel_Neu: A thread count greater than one requires an OpenMP enabled.");
 		m_numThreads = numThreads == 0 ? 1 : numThreads;
+		SetOpenMPThreadCount(numThreads);
 		UG_LOG("Jacobi_Parallel_Neu: OpenMP is disabled; using one thread.\n");
 #endif
 	}

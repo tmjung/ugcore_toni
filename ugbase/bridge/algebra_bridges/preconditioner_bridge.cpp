@@ -147,6 +147,8 @@ static void Algebra(Registry& reg, string grp)
 		reg.add_class_<T,TBase>(name, grp, "Jacobi Preconditioner")
 			.add_constructor()
 			.template add_constructor<void (*)(number)>("DampingFactor")
+			.add_method("set_num_threads", &T::set_num_threads, "numThreads",
+			            "numThreads", "OpenMP thread count for sparse matrix operations; 0 uses the runtime maximum")
 			//.add_method("set_block", &T::set_block, "", "block", "if true, use block smoothing (default), else diagonal smoothing")
 			.add_method("enable_loop_timing", &T::enable_loop_timing, "enable",
 			            "enable", "measure time spent in the Jacobi correction loop")
